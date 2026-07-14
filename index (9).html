@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+<title>AI Quiz Generator</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+:root{
+  --paper:#FFFFFF;
+  --paper-line:#E4E8F0;
+  --surface:#FFFFFF;
+  --ink:#0F172A;
+  --ink-muted:#64748B;
+  --teal:#2954E0;
+  --teal-dark:#1E3FB8;
+  --red:#DC2626;
+  --gold:#2954E0;
+  --green:#16A34A;
+  --shadow: 0 1px 2px rgba(15,23,42,0.05), 0 8px 24px rgba(15,23,42,0.07);
+}
+
+html[data-theme="dark"]{
+  --paper:#0B1220;
+  --paper-line:#22304A;
+  --surface:#111A2C;
+  --ink:#E9EDF7;
+  --ink-muted:#8B96AC;
+  --teal:#5B84F0;
+  --teal-dark:#7B9DF5;
+  --red:#F0665A;
+  --gold:#5B84F0;
+  --green:#4ADE80;
+  --shadow: 0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.45);
+}
+
+*{ box-sizing:border-box; }
+
+html{ transition:background-color .2s; }
+
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Inter', sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition:background-color .2s, color .2s;
+  overflow-x:hidden;
+}
+
+#netBg{
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  z-index:0;
+  pointer-events:none;
+  background-color:#EDEEE9;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 34px,
+    #D7D8D2 35px
+  );
+}
+
+html[data-theme="dark"] #netBg{
+  background-color:#171A22;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 34px,
+    #2A2E38 35px
+  );
+}
+
+input[type="text"], input[type="password"], input[type="number"], select{
+  color-scheme: light dark;
+}
+
+.page{
+  max-width:760px;
+  margin:0 auto;
+  padding:48px 20px 100px;
+  position:relative;
+  z-index:1;
+}
+
+/* ---------- Top bar (logo + theme toggle) ---------- */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:8px;
+}
+.brandmark{
+  display:flex;
+  align-items:center;
+  gap:9px;
+}
+.brandmark svg{ display:block; }
+.brandmark span{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:12.5px;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--ink-muted);
+}
+.theme-toggle{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:36px; height:36px;
+  border:1px solid var(--paper-line);
+  background:var(--surface);
+  border-radius:50%;
+  cursor:pointer;
+  color:var(--ink);
+  transition:border-color .15s, background .15s, transform .1s;
+}
+.theme-toggle:hover{ border-color:var(--teal); }
+.theme-toggle:active{ transform:scale(.92); }
+.theme-toggle svg{ width:18px; height:18px; }
+.theme-toggle .icon-moon{ display:none; }
+html[data-theme="dark"] .theme-toggle .icon-sun{ display:none; }
+html[data-theme="dark"] .theme-toggle .icon-moon{ display:block; }
+
+/* ---------- Cover ---------- */
+.cover{ text-align:center; margin-bottom:36px; }
+.eyebrow{
+  font-family:'IBM Plex Mono', monospace;
+  letter-spacing:.16em;
+  font-size:12px;
+  color:var(--teal-dark);
+  text-transform:uppercase;
+  margin:0 0 10px;
+}
+.cover h1{
+  font-family:'Plus Jakarta Sans', sans-serif;
+  font-weight:800;
+  font-size:clamp(32px,6vw,46px);
+  margin:0 0 10px;
+  letter-spacing:-0.02em;
+}
+.cover .sub{
+  color:var(--ink-muted);
+  font-size:15.5px;
+  max-width:480px;
+  margin:0 auto;
+  line-height:1.5;
+}
+
+/* ---------- Sheet (card) ---------- */
+.sheet{
+  background:var(--surface);
+  border:1px solid var(--paper-line);
+  border-radius:6px;
+  box-shadow:var(--shadow);
+  padding:32px 30px;
+  margin-bottom:24px;
+  position:relative;
+}
+.sheet::before{
+  content:"";
+  position:absolute;
+  top:0; left:26px; bottom:0;
+  width:1px;
+  background:rgba(41,84,224,0.15);
+}
+
+.field-row{ margin-bottom:20px; padding-left:20px; }
+.field-row.inline{ display:flex; gap:20px; }
+.field-row.inline > div{ flex:1; }
+
+label{
+  display:block;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11.5px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--ink-muted);
+  margin-bottom:7px;
+}
+
+input[type="text"], input[type="password"], input[type="number"], select{
+  width:100%;
+  font-family:'Inter', sans-serif;
+  font-size:15px;
+  padding:11px 12px;
+  border:1px solid var(--paper-line);
+  border-radius:4px;
+  background:var(--surface);
+  color:var(--ink);
+  outline:none;
+  transition:border-color .15s, box-shadow .15s, background-color .2s, color .2s;
+}
+input::placeholder{ color:var(--ink-muted); opacity:0.7; }
+select option{ background:var(--surface); color:var(--ink); }
+input:focus, select:focus{
+  border-color:var(--teal);
+  box-shadow:0 0 0 3px rgba(47,111,98,0.15);
+}
+
+.hint{ font-size:12.5px; color:var(--ink-muted); margin:6px 0 0; }
+
+.btn-primary{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  background:var(--teal);
+  color:#fff;
+  border:none;
+  padding:13px 18px;
+  font-family:'Inter', sans-serif;
+  font-weight:600;
+  font-size:15px;
+  border-radius:4px;
+  cursor:pointer;
+  transition:background .15s, transform .05s;
+  margin-left:20px;
+  width:calc(100% - 20px);
+}
+.btn-primary:hover{ background:var(--teal-dark); }
+.btn-primary:active{ transform:translateY(1px); }
+.btn-primary:disabled{ opacity:.55; cursor:not-allowed; }
+
+.btn-secondary{
+  background:transparent;
+  border:1px solid var(--ink);
+  color:var(--ink);
+  padding:10px 16px;
+  font-family:'Inter', sans-serif;
+  font-weight:600;
+  font-size:14px;
+  border-radius:4px;
+  cursor:pointer;
+}
+.btn-secondary:hover{ background:var(--ink); color:#fff; }
+
+.error-msg{
+  color:var(--red);
+  font-size:13.5px;
+  margin:14px 0 0 20px;
+  font-weight:500;
+}
+
+/* ---------- Loading ---------- */
+#loadingSheet{ text-align:center; padding:56px 30px; }
+#loadingSheet::before{ display:none; }
+.spinner{
+  width:34px; height:34px;
+  border:3px solid var(--paper-line);
+  border-top-color:var(--teal);
+  border-radius:50%;
+  margin:0 auto 18px;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{ to{ transform:rotate(360deg); } }
+#loadingText{ color:var(--ink-muted); font-size:14.5px; }
+
+/* ---------- Quiz header ---------- */
+.quiz-header{
+  display:flex;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  padding:0 4px 20px 24px;
+  margin-bottom:8px;
+  border-bottom:1px dashed var(--paper-line);
+}
+.quiz-header .label{
+  display:block;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:10.5px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  color:var(--ink-muted);
+}
+.quiz-header span + span{
+  font-family:'Plus Jakarta Sans', sans-serif;
+  font-size:18px;
+  font-weight:600;
+}
+
+/* ---------- Questions ---------- */
+.qcard{
+  padding:22px 4px 22px 24px;
+  border-bottom:1px solid var(--paper-line);
+}
+.qcard:last-of-type{ border-bottom:none; }
+
+.qnum{
+  font-family:'IBM Plex Mono', monospace;
+  color:var(--teal-dark);
+  font-size:13px;
+  font-weight:600;
+  margin-right:6px;
+}
+.qtype-tag{
+  display:inline-block;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:10px;
+  letter-spacing:.05em;
+  text-transform:uppercase;
+  color:var(--ink-muted);
+  border:1px solid var(--paper-line);
+  border-radius:3px;
+  padding:2px 6px;
+  margin-left:8px;
+  vertical-align:middle;
+}
+
+.qtext{
+  font-family:'Plus Jakarta Sans', sans-serif;
+  font-size:17px;
+  font-weight:600;
+  line-height:1.45;
+  margin:6px 0 14px;
+}
+
+.options{ display:flex; flex-direction:column; gap:9px; }
+
+.opt{
+  display:flex;
+  align-items:flex-start;
+  gap:11px;
+  cursor:pointer;
+  font-size:15px;
+  line-height:1.5;
+  padding:6px 8px;
+  border-radius:5px;
+  transition:background .12s;
+}
+.opt:hover{ background:#F1F5FE; }
+
+.opt input{ position:absolute; opacity:0; width:0; height:0; }
+
+.bubble{
+  flex:0 0 auto;
+  width:19px; height:19px;
+  margin-top:1.5px;
+  border:1.6px solid #A5B4CE;
+  background:#fff;
+  position:relative;
+  transition:border-color .12s, background .12s;
+}
+.opt input[type="radio"] + .bubble{ border-radius:50%; }
+.opt input[type="checkbox"] + .bubble{ border-radius:4px; }
+
+.opt input:checked + .bubble{ border-color:var(--teal); background:var(--teal); }
+.opt input[type="radio"]:checked + .bubble::after{
+  content:""; position:absolute; inset:4px; border-radius:50%; background:#fff;
+}
+.opt input[type="checkbox"]:checked + .bubble::after{
+  content:""; position:absolute; left:5px; top:1px; width:5px; height:10px;
+  border:solid #fff; border-width:0 2px 2px 0; transform:rotate(40deg);
+}
+
+/* review states */
+.qcard.correct .qtext::after{ content:" ✓"; color:var(--green); }
+.qcard.incorrect .qtext::after{ content:" ✗"; color:var(--red); }
+.opt.mark-correct .bubble{ border-color:var(--green) !important; background:var(--green) !important; }
+.opt.mark-missed{ outline:1.5px dashed var(--green); border-radius:5px; }
+.opt.mark-wrong .bubble{ border-color:var(--red) !important; background:var(--red) !important; }
+
+/* ---------- Submit ---------- */
+#quizForm > .btn-primary{ margin-top:24px; }
+
+/* ---------- Result overlay ---------- */
+.result-overlay{
+  position:fixed; inset:0;
+  background:rgba(20,30,25,0.55);
+  display:flex; align-items:center; justify-content:center;
+  flex-direction:column;
+  gap:24px;
+  padding:24px;
+  z-index:50;
+}
+.stamp{
+  width:180px; height:180px;
+  border-radius:50%;
+  border:6px double currentColor;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  font-family:'IBM Plex Mono', monospace;
+  background:rgba(255,255,255,0.04);
+  transform:rotate(-8deg);
+  animation:stampIn .35s cubic-bezier(.2,1.4,.4,1);
+}
+@keyframes stampIn{ from{ transform:rotate(-8deg) scale(0.6); opacity:0; } to{ transform:rotate(-8deg) scale(1); opacity:1; } }
+.stamp .stamp-score{ font-size:34px; font-weight:700; letter-spacing:.02em; }
+.stamp .stamp-label{ font-size:12px; letter-spacing:.14em; text-transform:uppercase; margin-top:4px; }
+
+.result-detail{ text-align:center; color:#fff; max-width:360px; }
+.result-detail p{ font-size:15px; line-height:1.5; margin:0 0 16px; }
+.result-detail .btns{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.result-detail .btn-secondary{ border-color:#fff; color:#fff; }
+.result-detail .btn-secondary:hover{ background:#fff; color:var(--ink); }
+
+.result-copyright{
+  margin:18px 0 0;
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11.5px;
+  letter-spacing:.04em;
+  color:rgba(255,255,255,0.75);
+  opacity:0;
+  transform:scale(0.7);
+  animation:copyrightBurst .5s cubic-bezier(.2,1.4,.4,1) .3s forwards;
+}
+@keyframes copyrightBurst{
+  0%{ opacity:0; transform:scale(0.4); }
+  60%{ opacity:1; transform:scale(1.15); }
+  100%{ opacity:1; transform:scale(1); }
+}
+
+/* ---------- Score table (leaderboard) ---------- */
+.score-table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:8px;
+}
+.score-table th, .score-table td{
+  text-align:left;
+  padding:10px 12px;
+  border-bottom:1px solid var(--paper-line);
+  font-size:14px;
+}
+.score-table th{
+  font-family:'IBM Plex Mono', monospace;
+  font-size:11px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  color:var(--ink-muted);
+}
+.score-table tbody tr:hover{ background:#F1F5FE; }
+html[data-theme="dark"] .score-table tbody tr:hover{ background:rgba(91,132,240,0.08); }
+
+[hidden]{ display:none !important; }
+
+@keyframes confettiFall{
+  0%{ transform:translate(0,0) rotate(0deg); opacity:1; }
+  100%{ transform:translate(var(--drift), 105vh) rotate(var(--rotateEnd)); opacity:0.3; }
+}
+
+@media (max-width:520px){
+  .sheet{ padding:26px 18px; }
+  .sheet::before{ left:16px; }
+  .field-row, .qcard, .quiz-header{ padding-left:14px; }
+  .btn-primary{ margin-left:14px; width:calc(100% - 14px); }
+}
+
+:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useEffect, useRef, useState, useCallback } = React;
+
+const GROQ_PROVIDER = {
+  endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+  models: [
+    { value: 'llama-3.3-70b-versatile', label: 'llama-3.3-70b-versatile — recommended' },
+    { value: 'llama-3.1-8b-instant', label: 'llama-3.1-8b-instant — fastest' }
+  ]
+};
+
+// Backend server that stores name + score in MongoDB (see /backend)
+const BACKEND_URL = 'http://localhost:5000';
+
+const LOADING_LINES = [
+  'Setting the question paper…',
+  'Consulting the AI examiner…',
+  'Typing out fifty questions…',
+  'Almost ready, sharpening pencils…'
+];
+
+function parseQuizJSON(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    /* fall through */
+  }
+  const match = raw.match(/\{[\s\S]*\}/);
+  if (match) {
+    try {
+      return JSON.parse(match[0]);
+    } catch (e) {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+/* ---------- Ruled notebook-paper background ---------- */
+function NetBackground({ theme }) {
+  return <div id="netBg" />;
+}
+
+/* ---------- Confetti burst ---------- */
+function launchConfetti() {
+  const colors = ['#2954E0', '#5B84F0', '#16A34A', '#0F172A', '#FFFFFF', '#1E3FB8'];
+  const container = document.createElement('div');
+  container.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:60;';
+  document.body.appendChild(container);
+
+  const pieceCount = 140;
+  for (let i = 0; i < pieceCount; i++) {
+    const piece = document.createElement('span');
+    const size = 6 + Math.random() * 7;
+    const isCircle = Math.random() > 0.5;
+    const left = Math.random() * 100;
+    const duration = 2.4 + Math.random() * 1.8;
+    const delay = Math.random() * 0.6;
+    const drift = (Math.random() * 160 - 80) + 'px';
+    const rotateEnd = (Math.random() * 720 - 360) + 'deg';
+    piece.style.cssText = `
+      position:absolute;
+      top:-20px;
+      left:${left}%;
+      width:${size}px;
+      height:${size * (isCircle ? 1 : 0.4)}px;
+      background:${colors[Math.floor(Math.random() * colors.length)]};
+      border-radius:${isCircle ? '50%' : '2px'};
+      opacity:0.95;
+      transform:rotate(0deg);
+      animation:confettiFall ${duration}s ease-in ${delay}s forwards;
+      --drift:${drift};
+      --rotateEnd:${rotateEnd};
+    `;
+    container.appendChild(piece);
+  }
+
+  setTimeout(() => container.remove(), 4600);
+}
+
+/* ---------- Main App ---------- */
+function App() {
+  const [theme, setTheme] = useState(() => {
+    const stored = localStorage.getItem('quizTheme');
+    if (stored) return stored;
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return prefersDark ? 'dark' : 'light';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('quizTheme', theme);
+  }, [theme]);
+
+  // stage: 'setup' | 'loading' | 'name' | 'quiz' | 'leaderboard'
+  const [stage, setStage] = useState('setup');
+
+  const [topic, setTopic] = useState('');
+  const [qCount, setQCount] = useState(50);
+  const [model, setModel] = useState(GROQ_PROVIDER.models[0].value);
+  const [setupError, setSetupError] = useState('');
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('groqApiKey') || '');
+
+  const [userName, setUserName] = useState('');
+  const [nameError, setNameError] = useState('');
+
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState('');
+
+  const [loadingIdx, setLoadingIdx] = useState(0);
+
+  const [quizData, setQuizData] = useState([]); // [{question,type,options,correct}]
+  const [lastTopic, setLastTopic] = useState('');
+  const [answers, setAnswers] = useState({}); // { [qIndex]: [selectedIndices] }
+  const [submitted, setSubmitted] = useState(false);
+
+  const [showResultOverlay, setShowResultOverlay] = useState(false);
+  const [score, setScore] = useState(0);
+
+  const quizSheetRef = useRef(null);
+
+  // rotate the loading text while stage === 'loading'
+  useEffect(() => {
+    if (stage !== 'loading') return;
+    setLoadingIdx(0);
+    const timer = setInterval(() => {
+      setLoadingIdx((i) => (i + 1) % LOADING_LINES.length);
+    }, 2200);
+    return () => clearInterval(timer);
+  }, [stage]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
+  const generateQuiz = useCallback(async () => {
+    setSetupError('');
+    const key = apiKey.trim();
+    const top = topic.trim();
+    const count = Math.max(10, Math.min(50, parseInt(qCount, 10) || 50));
+
+    if (!key) {
+      return setSetupError('Please enter your Groq API key.');
+    }
+    if (!top) return setSetupError('Please enter a topic (e.g. DBMS, Machine Learning).');
+
+    setLastTopic(top);
+    setStage('loading');
+
+    const systemPrompt = `You are a quiz-writing engine for technical interview practice.
+Output ONLY valid JSON. No markdown fences, no commentary, no explanation text.
+Schema:
+{"questions":[{"question":"string","type":"single"|"multiple","options":["string","string","string","string"],"correct":[0]}]}
+Rules:
+- Generate exactly ${count} questions on the given technical topic.
+- About 70% of questions should be type "single" (exactly one correct index in "correct").
+- About 30% of questions should be type "multiple" (two or more correct indices in "correct").
+- Each question must have 4 options (occasionally 5), plausible and distinct, no "all of the above" as a lazy default.
+- Mix difficulty: basic, intermediate, and advanced, like a real technical interview round.
+- "correct" contains 0-based indices into "options".
+- Do not repeat the same question twice.
+- Return ONLY the JSON object, nothing else.`;
+
+    const userPrompt = `Topic: ${top}\nGenerate the quiz now.`;
+
+    try {
+      const response = await fetch(GROQ_PROVIDER.endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + key
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ],
+          temperature: 0.7,
+          max_tokens: 8000,
+          response_format: { type: 'json_object' }
+        })
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        let msg = 'Request failed (' + response.status + ').';
+        try {
+          const j = JSON.parse(errBody);
+          if (j.error && j.error.message) msg = j.error.message;
+        } catch (e) {
+          /* ignore */
+        }
+        throw new Error(msg);
+      }
+
+      const data = await response.json();
+      const raw = data.choices?.[0]?.message?.content || '';
+      const parsed = parseQuizJSON(raw);
+
+      if (!parsed || !Array.isArray(parsed.questions) || parsed.questions.length === 0) {
+        throw new Error('AI response was not in the expected format. Please try again.');
+      }
+
+      const cleaned = parsed.questions
+        .map((q) => ({
+          question: String(q.question || '').trim(),
+          type: q.type === 'multiple' ? 'multiple' : 'single',
+          options: Array.isArray(q.options) ? q.options.map(String) : [],
+          correct: Array.isArray(q.correct) ? q.correct.map(Number) : []
+        }))
+        .filter((q) => q.question && q.options.length >= 2 && q.correct.length >= 1);
+
+      if (cleaned.length === 0) {
+        throw new Error('No valid questions were returned. Please try again.');
+      }
+
+      setQuizData(cleaned);
+      setAnswers({});
+      setSubmitted(false);
+      setStage('name');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setStage('setup');
+      setSetupError(err.message || 'Something went wrong. Please check your API key and try again.');
+    }
+  }, [topic, qCount, model]);
+
+  const handleStartQuiz = (e) => {
+    e.preventDefault();
+    if (!userName.trim()) {
+      return setNameError('Please enter your name.');
+    }
+    setNameError('');
+    setStage('quiz');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const toggleAnswer = (qi, oi, type) => {
+    if (submitted) return;
+    setAnswers((prev) => {
+      const current = prev[qi] || [];
+      let next;
+      if (type === 'multiple') {
+        next = current.includes(oi) ? current.filter((x) => x !== oi) : [...current, oi];
+      } else {
+        next = [oi];
+      }
+      return { ...prev, [qi]: next };
+    });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    let correctCount = 0;
+    quizData.forEach((q, qi) => {
+      const selected = (answers[qi] || []).slice().sort();
+      const correctSet = q.correct.slice().sort().join(',');
+      const selectedSet = selected.join(',');
+      const isCorrect = selected.length > 0 && correctSet === selectedSet;
+      if (isCorrect) correctCount++;
+    });
+
+    setSubmitted(true);
+    setScore(correctCount);
+    setShowResultOverlay(true);
+    launchConfetti();
+
+    // Save the result to MongoDB via the backend (fails silently if backend isn't running)
+    fetch(`${BACKEND_URL}/api/scores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: userName.trim(),
+        topic: lastTopic,
+        score: correctCount,
+        total: quizData.length
+      })
+    }).catch(() => {
+      /* backend not running / offline — quiz still works fine without it */
+    });
+  };
+
+  const handleReview = () => {
+    setShowResultOverlay(false);
+    quizSheetRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleRetry = () => {
+    setShowResultOverlay(false);
+    setQuizData([]);
+    setAnswers({});
+    setSubmitted(false);
+    setTopic('');
+    setUserName('');
+    setStage('setup');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const fetchLeaderboard = useCallback(async () => {
+    setLeaderboardLoading(true);
+    setLeaderboardError('');
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/scores`);
+      if (!res.ok) throw new Error('Could not load scores (' + res.status + ').');
+      const data = await res.json();
+      setLeaderboard(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setLeaderboardError(
+        err.message + ' — make sure the backend (npm start in /backend) and MongoDB are running.'
+      );
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, []);
+
+  const handleViewLeaderboard = () => {
+    setShowResultOverlay(false);
+    setStage('leaderboard');
+    fetchLeaderboard();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleBackToSetup = () => {
+    setStage('setup');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const total = quizData.length;
+  const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+  let colorVar = '--red', resultLabel = 'NEEDS WORK';
+  if (pct >= 80) { colorVar = '--green'; resultLabel = 'WELL DONE'; }
+  else if (pct >= 50) { colorVar = '--gold'; resultLabel = 'FAIR ATTEMPT'; }
+
+  return (
+    <>
+      <NetBackground theme={theme} />
+
+      <div className="page">
+        <div className="topbar">
+          <div className="brandmark">
+            <svg width="34" height="34" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M14 8c-3.3 0-6 2.6-6 5.8 0 .9.2 1.8.6 2.6C6.7 17.2 5.5 19 5.5 21c0 2.6 1.9 4.8 4.4 5.4-.1.4-.1.8-.1 1.2 0 3.3 2.8 6 6.2 6 1.5 0 2.9-.5 4-1.4V11.6C19 9.5 16.7 8 14 8z" stroke="var(--teal)" strokeWidth="1.4" strokeLinejoin="round" />
+              <path d="M26 8c3.3 0 6 2.6 6 5.8 0 .9-.2 1.8-.6 2.6 1.9.8 3.1 2.6 3.1 4.6 0 2.6-1.9 4.8-4.4 5.4.1.4.1.8.1 1.2 0 3.3-2.8 6-6.2 6-1.5 0-2.9-.5-4-1.4V11.6C21 9.5 23.3 8 26 8z" stroke="var(--teal)" strokeWidth="1.4" strokeLinejoin="round" />
+              <circle cx="14" cy="14" r="1.5" fill="var(--gold)" />
+              <circle cx="10.5" cy="21" r="1.5" fill="var(--gold)" />
+              <circle cx="15.5" cy="27" r="1.5" fill="var(--gold)" />
+              <circle cx="26" cy="14" r="1.5" fill="var(--gold)" />
+              <circle cx="29.5" cy="21" r="1.5" fill="var(--gold)" />
+              <circle cx="24.5" cy="27" r="1.5" fill="var(--gold)" />
+              <circle cx="20" cy="20" r="1.6" fill="var(--teal-dark)" />
+              <path d="M14 14L20 20M20 20L26 14M20 20L10.5 21M20 20L29.5 21M20 20L15.5 27M20 20L24.5 27" stroke="var(--gold)" strokeWidth="1" strokeLinecap="round" opacity="0.8" />
+            </svg>
+            <span>Quiz&nbsp;Engine</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button type="button" className="btn-secondary" onClick={handleViewLeaderboard}>
+              View Scores
+            </button>
+            <button type="button" className="theme-toggle" aria-label="Toggle dark mode" onClick={toggleTheme}>
+              <svg className="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4.5" /><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12h2.5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>
+              <svg className="icon-moon" viewBox="0 0 24 24" fill="currentColor"><path d="M20.2 14.7A8.6 8.6 0 0 1 9.3 3.8a8.6 8.6 0 1 0 10.9 10.9z" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <header className="cover">
+          <h1>AI Quiz Generator</h1>
+        </header>
+
+        {stage === 'setup' && (
+          <main className="sheet" id="setupSheet">
+            <div className="field-row">
+              <label htmlFor="apiKey">Groq API Key</label>
+              <input
+                type="password"
+                id="apiKey"
+                placeholder="Paste your Groq API key here"
+                value={apiKey}
+                onChange={(e) => { setApiKey(e.target.value); localStorage.setItem('groqApiKey', e.target.value); }}
+              />
+            </div>
+            <div className="field-row">
+              <label htmlFor="topic">Topic</label>
+              <input
+                type="text"
+                id="topic"
+                placeholder="e.g. DBMS, Machine Learning, Operating Systems, React"
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+              />
+            </div>
+            <div className="field-row inline">
+              <div>
+                <label htmlFor="qCount">Number of questions</label>
+                <input
+                  type="number"
+                  id="qCount"
+                  min={10}
+                  max={50}
+                  value={qCount}
+                  onChange={(e) => setQCount(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="model">Model</label>
+                <select id="model" value={model} onChange={(e) => setModel(e.target.value)}>
+                  {GROQ_PROVIDER.models.map((m) => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <button id="generateBtn" className="btn-primary" onClick={generateQuiz}>
+              Generate Quiz
+            </button>
+            {setupError && <p className="error-msg">{setupError}</p>}
+          </main>
+        )}
+
+        {stage === 'loading' && (
+          <main className="sheet" id="loadingSheet">
+            <div className="spinner"></div>
+            <p id="loadingText">{LOADING_LINES[loadingIdx]}</p>
+          </main>
+        )}
+
+        {stage === 'name' && (
+          <main className="sheet" id="nameSheet">
+            <div className="quiz-header">
+              <div><span className="label">Topic</span><span>{lastTopic}</span></div>
+              <div><span className="label">Questions</span><span>{quizData.length}</span></div>
+            </div>
+            <form onSubmit={handleStartQuiz}>
+              <div className="field-row">
+                <label htmlFor="userName">Enter your name</label>
+                <input
+                  type="text"
+                  id="userName"
+                  placeholder="e.g. Logxsh"
+                  autoFocus
+                  value={userName}
+                  onChange={(e) => setUserName(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn-primary">Start Quiz</button>
+              {nameError && <p className="error-msg">{nameError}</p>}
+            </form>
+          </main>
+        )}
+
+        {stage === 'quiz' && (
+          <main className="sheet" id="quizSheet" ref={quizSheetRef}>
+            <div className="quiz-header">
+              <div><span className="label">Topic</span><span id="quizTopic">{lastTopic}</span></div>
+              <div><span className="label">Questions</span><span id="quizCount">{quizData.length}</span></div>
+            </div>
+            <form id="quizForm" onSubmit={handleSubmit}>
+              <div id="questionsList">
+                {quizData.map((q, qi) => {
+                  const selected = answers[qi] || [];
+                  let cardClass = 'qcard';
+                  if (submitted) {
+                    const correctSet = q.correct.slice().sort().join(',');
+                    const selectedSet = selected.slice().sort().join(',');
+                    const isCorrect = selected.length > 0 && correctSet === selectedSet;
+                    cardClass += isCorrect ? ' correct' : ' incorrect';
+                  }
+                  const inputType = q.type === 'multiple' ? 'checkbox' : 'radio';
+
+                  return (
+                    <div className={cardClass} key={qi} data-index={qi}>
+                      <p className="qtext">
+                        <span className="qnum">Q{qi + 1}.</span>
+                        {q.question}
+                      </p>
+                      <div className="options">
+                        {q.options.map((optText, oi) => {
+                          let optClass = 'opt';
+                          if (submitted) {
+                            const wasSelected = selected.includes(oi);
+                            const isRightOpt = q.correct.includes(oi);
+                            if (isRightOpt && wasSelected) optClass += ' mark-correct';
+                            else if (isRightOpt && !wasSelected) optClass += ' mark-missed';
+                            else if (!isRightOpt && wasSelected) optClass += ' mark-wrong';
+                          }
+                          return (
+                            <label className={optClass} key={oi} data-opt-index={oi}>
+                              <input
+                                type={inputType}
+                                name={`q${qi}`}
+                                value={oi}
+                                checked={selected.includes(oi)}
+                                disabled={submitted}
+                                onChange={() => toggleAnswer(qi, oi, q.type)}
+                              />
+                              <span className="bubble"></span>
+                              <span className="opt-text">{optText}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {!submitted && (
+                <button type="submit" className="btn-primary">Submit Answers</button>
+              )}
+            </form>
+          </main>
+        )}
+
+        {stage === 'leaderboard' && (
+          <main className="sheet" id="leaderboardSheet">
+            <div className="quiz-header">
+              <div><span className="label">Scores</span><span>Name &amp; Score</span></div>
+            </div>
+
+            {leaderboardLoading && <p className="hint">Loading scores…</p>}
+            {leaderboardError && <p className="error-msg">{leaderboardError}</p>}
+
+            {!leaderboardLoading && !leaderboardError && (
+              leaderboard.length === 0 ? (
+                <p className="hint">No scores saved yet. Finish a quiz to see it here.</p>
+              ) : (
+                <table className="score-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Topic</th>
+                      <th>Score</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leaderboard.map((row, i) => (
+                      <tr key={row._id || i}>
+                        <td>{row.name}</td>
+                        <td>{row.topic}</td>
+                        <td>{row.score}/{row.total}</td>
+                        <td>{row.createdAt ? new Date(row.createdAt).toLocaleString() : ''}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )
+            )}
+
+            <button type="button" className="btn-primary" style={{ marginTop: 20 }} onClick={handleBackToSetup}>
+              Back
+            </button>
+          </main>
+        )}
+      </div>
+
+      {showResultOverlay && (
+        <div className="result-overlay" id="resultOverlay">
+          <div className="stamp" id="stampEl" style={{ color: `var(${colorVar})` }}>
+            <span className="stamp-score" id="stampScore">{score}/{total}</span>
+            <span className="stamp-label" id="stampLabel">{resultLabel}</span>
+          </div>
+          <div className="result-detail">
+            <p id="resultText">
+              Congratulations! Your score is {score} out of {total} ({pct}%) on "{lastTopic}". Review your paper
+              below to see what was marked right or wrong.
+            </p>
+            <div className="btns">
+              <button className="btn-secondary" id="reviewBtn" onClick={handleReview}>Review Answers</button>
+              <button className="btn-secondary" id="retryBtn" onClick={handleRetry}>New Quiz</button>
+            </div>
+            <p className="result-copyright">© copyrightlogxsh68@gmail.com</p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
